@@ -11,22 +11,30 @@
     * { box-sizing:border-box; font-family:system-ui,-apple-system,sans-serif; }
     body { margin:0; background:var(--bg); color:#222; padding-bottom:40px; }
     header { background:var(--green); color:var(--gold); padding:14px; text-align:center; font-size:19px; font-weight:700; position:sticky; top:0; z-index:20; }
-    .tabs { display:flex; background:var(--green-l); position:sticky; top:51px; z-index:19; }
-    .tab-btn { flex:1; padding:11px 4px; border:none; background:transparent; color:#d9e6e1; font-size:13px; font-weight:600; border-bottom:3px solid transparent; cursor:pointer; }
+    .tabs { display:flex; background:var(--green-l); position:sticky; top:51px; z-index:19; overflow-x:auto; }
+    .tab-btn { flex:1; min-width:60px; padding:11px 4px; border:none; background:transparent; color:#d9e6e1; font-size:12px; font-weight:600; border-bottom:3px solid transparent; cursor:pointer; white-space:nowrap; }
     .tab-btn.active { color:var(--gold); border-bottom-color:var(--gold); }
     .container { padding:14px; max-width:540px; margin:auto; }
     .card { background:#fff; border-radius:14px; padding:16px; box-shadow:0 2px 10px rgba(0,0,0,0.06); margin-bottom:14px; }
     .hidden { display:none !important; }
     label { display:block; font-size:13px; font-weight:600; margin-top:10px; color:#444; }
     input, select { width:100%; padding:11px; margin-top:4px; border:1px solid #d4d4d4; border-radius:8px; font-size:15px; background:#fff; }
-    button.primary { width:100%; margin-top:16px; padding:13px; background:var(--green); color:#fff; border:none; border-radius:8px; font-size:16px; font-weight:600; cursor:pointer; }
+    button.primary { width:100%; margin-top:14px; padding:13px; background:var(--green); color:#fff; border:none; border-radius:8px; font-size:15px; font-weight:600; cursor:pointer; }
+    button.gold-btn { width:100%; margin-top:12px; padding:12px; background:var(--gold); color:#111; border:none; border-radius:8px; font-size:15px; font-weight:700; cursor:pointer; }
     button.wa-btn { width:100%; margin-top:12px; padding:13px; background:#25D366; color:#fff; border:none; border-radius:8px; font-size:16px; font-weight:700; cursor:pointer; }
-    .stock-row { display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid #eee; font-size:14px; }
+    .stock-row { display:flex; justify-content:space-between; align-items:center; padding:10px 6px; border-bottom:1px solid #eee; font-size:14px; border-radius:6px; }
+    .stock-row.low-row { background:#fdecea; }
     .stock-row:last-child { border-bottom:none; }
     .stock-qty { font-weight:800; font-size:15px; color:var(--green); white-space:nowrap; }
     .stock-qty.low { color:var(--red); }
+    .low-badge { font-size:10px; background:var(--red); color:#fff; padding:2px 6px; border-radius:4px; margin-left:6px; font-weight:700; }
     .status { text-align:center; margin-top:10px; font-size:14px; font-weight:600; }
     .cat-title { background:#eef4f1; color:var(--green); padding:6px 10px; border-radius:6px; font-weight:700; font-size:13px; margin-top:12px; }
+    .alert-box { background:#fdecea; border:1px solid #f5c2c0; color:#842029; padding:10px 12px; border-radius:10px; font-size:13px; margin-bottom:12px; }
+    .cart-item { display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid #eee; font-size:13px; }
+    .btn-del { background:#fdecea; color:var(--red); border:none; border-radius:6px; padding:5px 9px; font-size:12px; font-weight:700; cursor:pointer; }
+    .hist-row { display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid #eee; font-size:13px; gap:8px; }
+    .hist-row:last-child { border-bottom:none; }
   </style>
 </head>
 <body>
@@ -34,15 +42,17 @@
 <header>Supreme Gold Stock</header>
 <div class="tabs">
   <button class="tab-btn active" id="tStock" onclick="showTab('stock')">Stock</button>
-  <button class="tab-btn" id="tSale" onclick="showTab('sale')">Daily Sale</button>
-  <button class="tab-btn" id="tAdd" onclick="showTab('add')">+ Add Stock</button>
+  <button class="tab-btn" id="tSale" onclick="showTab('sale')">Sale (Cart)</button>
+  <button class="tab-btn" id="tAdd" onclick="showTab('add')">+ Stock</button>
   <button class="tab-btn" id="tReport" onclick="showTab('report')">Report</button>
+  <button class="tab-btn" id="tHistory" onclick="showTab('history')">History</button>
   <button class="tab-btn" id="tSku" onclick="showTab('sku')">+ SKU</button>
 </div>
 
 <div class="container">
   <!-- STOCK ON HAND -->
   <div id="stockTab" class="card">
+    <div id="lowAlertBox" class="alert-box hidden"></div>
     <div style="display:flex;justify-content:space-between;align-items:center;">
       <strong style="color:var(--green);">Total Stock on Hand</strong>
       <small style="color:var(--gold);font-weight:700;cursor:pointer;" onclick="loadData()">↻ Refresh</small>
@@ -50,10 +60,10 @@
     <div id="stockList" style="margin-top:8px;">Loading...</div>
   </div>
 
-  <!-- DAILY LINE / LOCAL SALE (REDUCE) -->
+  <!-- DAILY LINE / LOCAL SALE (BATCH CART MODE) -->
   <div id="saleTab" class="card hidden">
-    <strong style="color:var(--green);">Reduce Stock (Line / Local Sale)</strong>
-    <form id="saleForm">
+    <strong style="color:var(--green);">Daily Sales — Batch Cart Mode</strong>
+    <form id="cartAddForm">
       <label>Date</label>
       <input type="date" id="saleDate" required>
       <label>Sale Type</label>
@@ -67,9 +77,15 @@
       <input type="number" id="saleQty" min="1" placeholder="Enter qty" required>
       <label>Notes (Optional)</label>
       <input type="text" id="saleNotes" placeholder="Route / party note">
-      <button type="submit" class="primary">Reduce from Stock</button>
-      <div id="saleStatus" class="status"></div>
+      <button type="submit" class="gold-btn">+ Add to Cart</button>
     </form>
+
+    <div id="cartBox" style="margin-top:16px;padding-top:12px;border-top:2px solid #eee;">
+      <strong style="color:var(--green);font-size:14px;">Cart Items (<span id="cartCount">0</span>)</strong>
+      <div id="cartList" style="margin-top:6px;font-size:13px;color:#666;">Cart is empty. Add sold SKUs above.</div>
+      <button type="button" class="primary hidden" id="saveAllBtn" onclick="saveCart()">Save All &amp; Deduct Stock</button>
+      <div id="saleStatus" class="status"></div>
+    </div>
   </div>
 
   <!-- ADD NEW PACKAGED STOCK -->
@@ -100,6 +116,16 @@
     <button type="button" class="wa-btn" onclick="sendWhatsApp()">Send Report on WhatsApp</button>
   </div>
 
+  <!-- QUICK UNDO / HISTORY LOG -->
+  <div id="historyTab" class="card hidden">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <strong style="color:var(--green);">Last 10 Entries (Undo)</strong>
+      <small style="color:var(--gold);font-weight:700;cursor:pointer;" onclick="loadData()">↻ Refresh</small>
+    </div>
+    <div id="historyList">Loading...</div>
+    <div id="historyStatus" class="status"></div>
+  </div>
+
   <!-- EXTEND NEW SKU -->
   <div id="skuTab" class="card hidden">
     <strong style="color:var(--green);">Extend / Add New Product SKU</strong>
@@ -110,6 +136,8 @@
       <input type="text" id="newSkuCat" placeholder="e.g., Masala Tea / 1kg Variants" required>
       <label>Unit</label>
       <input type="text" id="newSkuUnit" value="Pouches" required>
+      <label>Low-Stock Alert Limit</label>
+      <input type="number" id="newSkuMin" value="10" min="0">
       <label>Opening Stock (Optional)</label>
       <input type="number" id="newSkuQty" value="0" min="0">
       <button type="submit" class="primary">Add New SKU</button>
@@ -127,11 +155,13 @@
 
   let products = [];
   let reportData = {};
+  let historyData = [];
+  let cart = [];
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 
   function showTab(t) {
-    ['stock','sale','add','report','sku'].forEach(k => {
+    ['stock','sale','add','report','history','sku'].forEach(k => {
       document.getElementById(k + 'Tab').classList.toggle('hidden', k !== t);
       document.getElementById('t' + k.charAt(0).toUpperCase() + k.slice(1)).classList.toggle('active', k === t);
     });
@@ -144,15 +174,18 @@
       const data = await res.json();
       products = data.products || [];
       reportData = data.report || {};
+      historyData = data.history || [];
       localStorage.setItem('sg_stock_cache', JSON.stringify(data));
     } catch {
       const c = JSON.parse(localStorage.getItem('sg_stock_cache') || '{}');
       products = c.products || [];
       reportData = c.report || {};
+      historyData = c.history || [];
     }
     renderStock();
     renderDropdowns();
     renderReport();
+    renderHistory();
   }
 
   function renderDropdowns() {
@@ -163,42 +196,169 @@
 
   function renderStock() {
     const list = document.getElementById('stockList');
+    const alertBox = document.getElementById('lowAlertBox');
     if (!products.length) { list.innerHTML = 'No products found.'; return; }
+
+    const lowItems = products.filter(p => p.stock < p.minLimit);
+    if (lowItems.length > 0) {
+      alertBox.classList.remove('hidden');
+      alertBox.innerHTML = `<strong>⚠ Low Stock (${lowItems.length} item${lowItems.length > 1 ? 's' : ''}):</strong> ` +
+        lowItems.map(p => `${p.sku} (${p.stock})`).join(', ');
+    } else {
+      alertBox.classList.add('hidden');
+    }
+
     const groups = {};
     products.forEach(p => { (groups[p.category] = groups[p.category] || []).push(p); });
     list.innerHTML = Object.keys(groups).map(cat => `
       <div class="cat-title">${cat}</div>
-      ${groups[cat].map(p => `
-        <div class="stock-row">
-          <div>${p.sku}</div>
-          <div class="stock-qty ${p.stock <= 5 ? 'low' : ''}">${p.stock} ${p.unit}</div>
-        </div>
-      `).join('')}
+      ${groups[cat].map(p => {
+        const isLow = p.stock < p.minLimit;
+        return `<div class="stock-row ${isLow ? 'low-row' : ''}">
+          <div>${p.sku}${isLow ? '<span class="low-badge">LOW</span>' : ''}</div>
+          <div class="stock-qty ${isLow ? 'low' : ''}">${p.stock} ${p.unit}</div>
+        </div>`;
+      }).join('')}
     `).join('');
   }
 
-function buildReportText() {
-    const rDate = document.getElementById('reportDate').value || todayStr;
+  function renderCart() {
+    document.getElementById('cartCount').textContent = cart.length;
+    const list = document.getElementById('cartList');
+    const saveBtn = document.getElementById('saveAllBtn');
+    if (!cart.length) {
+      list.innerHTML = 'Cart is empty. Add sold SKUs above.';
+      saveBtn.classList.add('hidden');
+      return;
+    }
+    saveBtn.classList.remove('hidden');
+    list.innerHTML = cart.map((item, idx) => `
+      <div class="cart-item">
+        <div>
+          <strong>${item.sku}</strong><br>
+          <small>${item.date} • ${item.action === 'LINE_SALE' ? 'Line Sale' : 'Local Sale'} • Qty: <b>${item.qty}</b>${item.notes ? ' • ' + item.notes : ''}</small>
+        </div>
+        <button type="button" class="btn-del" onclick="removeFromCart(${idx})">✕</button>
+      </div>
+    `).join('');
+  }
 
+  function removeFromCart(idx) {
+    cart.splice(idx, 1);
+    renderCart();
+  }
+
+  document.getElementById('cartAddForm').addEventListener('submit', e => {
+    e.preventDefault();
+    cart.push({
+      date: document.getElementById('saleDate').value,
+      action: document.getElementById('saleType').value,
+      sku: document.getElementById('saleSku').value,
+      qty: Number(document.getElementById('saleQty').value),
+      notes: document.getElementById('saleNotes').value.trim()
+    });
+    document.getElementById('saleQty').value = '';
+    document.getElementById('saleNotes').value = '';
+    document.getElementById('saleStatus').textContent = '';
+    renderCart();
+  });
+
+  async function saveCart() {
+    if (!cart.length) return;
+    const el = document.getElementById('saleStatus');
+    const btn = document.getElementById('saveAllBtn');
+    btn.disabled = true;
+    el.style.color = '#0b3d2e';
+    el.textContent = `Saving ${cart.length} item(s)...`;
+    try {
+      await fetch(API_URL, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ action: 'BATCH', items: cart })
+      });
+      cart = [];
+      renderCart();
+      el.style.color = '#1e8449';
+      el.textContent = 'All items deducted! Updating stock...';
+      setTimeout(loadData, 1300);
+    } catch {
+      el.style.color = '#c0392b';
+      el.textContent = 'Error saving. Check internet.';
+    }
+    btn.disabled = false;
+  }
+
+  function renderHistory() {
+    const list = document.getElementById('historyList');
+    if (!historyData.length) {
+      list.innerHTML = '<div style="color:#666;font-size:13px;">No entries logged yet.</div>';
+      return;
+    }
+    list.innerHTML = historyData.map(h => {
+      const label = h.action === 'ADD' ? '+Added' : (h.action === 'LINE_SALE' ? '-Line' : '-Local');
+      return `<div class="hist-row">
+        <div>
+          <strong>${h.sku}</strong><br>
+          <small>${h.date} • ${label}: <b>${h.qty}</b>${h.notes ? ' • ' + h.notes : ''}</small>
+        </div>
+        <button type="button" class="btn-del" onclick="undoEntry(${h.rowIndex}, '${h.sku.replace(/'/g, "\\'")}', ${h.qty})">Undo</button>
+      </div>`;
+    }).join('');
+  }
+
+  async function undoEntry(rowIndex, sku, qty) {
+    if (!confirm(`Undo entry for ${sku} (Qty: ${qty})?`)) return;
+    const el = document.getElementById('historyStatus');
+    el.style.color = '#0b3d2e';
+    el.textContent = 'Reversing entry...';
+    try {
+      await fetch(API_URL, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ action: 'UNDO', rowIndex })
+      });
+      el.style.color = '#1e8449';
+      el.textContent = 'Undone! Updating stock...';
+      setTimeout(loadData, 1300);
+    } catch {
+      el.style.color = '#c0392b';
+      el.textContent = 'Error undoing entry.';
+    }
+  }
+
+  function buildReportText() {
+    const rDate = document.getElementById('reportDate').value || todayStr;
+    const lowAlerts = [];
+    const openingClosing = [];
     const lineSales = [];
     const localSales = [];
     const stockAdded = [];
-    const stockLeft = [];
 
     products.forEach(p => {
-      const r = reportData[p.sku] || { added: 0, lineSale: 0, localSale: 0, left: p.stock };
+      const r = reportData[p.sku] || { opening: p.stock, added: 0, lineSale: 0, localSale: 0, closing: p.stock };
+      const sold = r.lineSale + r.localSale;
+      if (p.stock < p.minLimit) lowAlerts.push(`• ${p.sku}: *${p.stock}* ${p.unit} (Min: ${p.minLimit})`);
+      openingClosing.push(`• ${p.sku}\n  Open ${r.opening} + Add ${r.added} - Sold ${sold} = *${r.closing}* ${p.unit}`);
       if (r.lineSale > 0) lineSales.push(`• ${p.sku}: *${r.lineSale}* ${p.unit}`);
       if (r.localSale > 0) localSales.push(`• ${p.sku}: *${r.localSale}* ${p.unit}`);
       if (r.added > 0) stockAdded.push(`• ${p.sku}: *+${r.added}* ${p.unit}`);
-      stockLeft.push(`• ${p.sku}: *${r.left}* ${p.unit}`);
     });
 
     const lines = [
       `*Supreme Gold Tea — Daily Report*`,
-      `Date: ${rDate}`,
+      `Date: ${rDate}`
+    ];
+
+    if (lowAlerts.length) {
+      lines.push(``, `*⚠ LOW STOCK ALERT (PACK NEXT)*`, lowAlerts.join('\n'));
+    }
+
+    lines.push(
       ``,
-      `*1. STOCK IN HAND (CLOSING)*`,
-      stockLeft.length ? stockLeft.join('\n') : '• No products found',
+      `*1. OPENING vs CLOSING STOCK*`,
+      openingClosing.length ? openingClosing.join('\n') : '• No products found',
       ``,
       `*2. LINE SALES TODAY*`,
       lineSales.length ? lineSales.join('\n') : '• No line sales today',
@@ -208,7 +368,7 @@ function buildReportText() {
       ``,
       `*4. STOCK ADDED TODAY*`,
       stockAdded.length ? stockAdded.join('\n') : '• No new stock added today'
-    ];
+    );
 
     return lines.join('\n');
   }
@@ -233,22 +393,11 @@ function buildReportText() {
       document.getElementById(formId).reset();
       ['saleDate','addDate','packDate','reportDate'].forEach(id => document.getElementById(id).value = todayStr);
       setTimeout(loadData, 1200);
-    } catch (err) {
+    } catch {
       el.style.color = '#c0392b';
       el.textContent = 'Error saving. Check internet.';
     }
   }
-
-  document.getElementById('saleForm').addEventListener('submit', e => {
-    e.preventDefault();
-    postAction({
-      action: document.getElementById('saleType').value,
-      date: document.getElementById('saleDate').value,
-      sku: document.getElementById('saleSku').value,
-      qty: document.getElementById('saleQty').value,
-      notes: document.getElementById('saleNotes').value
-    }, 'saleStatus', 'saleForm');
-  });
 
   document.getElementById('addForm').addEventListener('submit', e => {
     e.preventDefault();
@@ -270,6 +419,7 @@ function buildReportText() {
       sku: document.getElementById('newSkuName').value,
       category: document.getElementById('newSkuCat').value,
       unit: document.getElementById('newSkuUnit').value,
+      minLimit: document.getElementById('newSkuMin').value,
       qty: document.getElementById('newSkuQty').value
     }, 'skuStatus', 'skuForm');
   });
