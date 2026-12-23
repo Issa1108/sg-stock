@@ -177,15 +177,39 @@
     `).join('');
   }
 
-  function buildReportText() {
+function buildReportText() {
     const rDate = document.getElementById('reportDate').value || todayStr;
-    let lines = [`*Supreme Gold Tea — Daily Stock Report*`, `Date: ${rDate}`, ``];
+
+    const lineSales = [];
+    const localSales = [];
+    const stockAdded = [];
+    const stockLeft = [];
+
     products.forEach(p => {
       const r = reportData[p.sku] || { added: 0, lineSale: 0, localSale: 0, left: p.stock };
-      const sold = r.lineSale + r.localSale;
-      lines.push(`• *${p.sku}*`);
-      lines.push(`  Sold: ${sold} (Line: ${r.lineSale}, Local: ${r.localSale}) | Added: ${r.added} | Left: *${r.left}* ${p.unit}`);
+      if (r.lineSale > 0) lineSales.push(`• ${p.sku}: *${r.lineSale}* ${p.unit}`);
+      if (r.localSale > 0) localSales.push(`• ${p.sku}: *${r.localSale}* ${p.unit}`);
+      if (r.added > 0) stockAdded.push(`• ${p.sku}: *+${r.added}* ${p.unit}`);
+      stockLeft.push(`• ${p.sku}: *${r.left}* ${p.unit}`);
     });
+
+    const lines = [
+      `*Supreme Gold Tea — Daily Report*`,
+      `Date: ${rDate}`,
+      ``,
+      `*1. STOCK IN HAND (CLOSING)*`,
+      stockLeft.length ? stockLeft.join('\n') : '• No products found',
+      ``,
+      `*2. LINE SALES TODAY*`,
+      lineSales.length ? lineSales.join('\n') : '• No line sales today',
+      ``,
+      `*3. LOCAL SALES TODAY*`,
+      localSales.length ? localSales.join('\n') : '• No local sales today',
+      ``,
+      `*4. STOCK ADDED TODAY*`,
+      stockAdded.length ? stockAdded.join('\n') : '• No new stock added today'
+    ];
+
     return lines.join('\n');
   }
 
